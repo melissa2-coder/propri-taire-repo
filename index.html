@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nova — Notes &amp; Tâches</title>
+<meta name="description" content="Nova, votre espace de travail pour notes et tâches. Sauvegarde automatique locale." />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+        colors: {
+          primary: {
+            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+            800: '#3730a3', 900: '#312e81'
+          }
+        },
+        boxShadow: {
+          soft: '0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06)',
+          lift: '0 2px 4px rgb(0 0 0 / 0.05), 0 12px 32px rgb(0 0 0 / 0.12)'
+        },
+        keyframes: {
+          'fade-in': { from: { opacity: '0' }, to: { opacity: '1' } },
+          'slide-up': { from: { opacity: '0', transform: 'translateY(12px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+          'scale-in': { from: { opacity: '0', transform: 'scale(.96)' }, to: { opacity: '1', transform: 'scale(1)' } },
+          'toast-in': { from: { opacity: '0', transform: 'translateY(16px) scale(.95)' }, to: { opacity: '1', transform: 'translateY(0) scale(1)' } }
+        },
+        animation: {
+          'fade-in': 'fade-in .25s ease both',
+          'slide-up': 'slide-up .3s cubic-bezier(.2,.8,.2,1) both',
+          'scale-in': 'scale-in .2s cubic-bezier(.2,.8,.2,1) both',
+          'toast-in': 'toast-in .3s cubic-bezier(.2,.8,.2,1) both'
+        }
+      }
+    }
+  }
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+
+<style>
+  ::selection { background: #6366f1; color: #fff; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgb(113 113 122 / .35); border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: rgb(113 113 122 / .6); border: 2px solid transparent; background-clip: content-box; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  textarea { field-sizing: content; }
+  [x-cloak] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  .line-through-soft { text-decoration-thickness: 1.5px; }
+</style>
+</head>
+
+<body class="font-sans antialiased bg-zinc-50 text-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 transition-colors duration-300">
+
+<div class="flex h-screen overflow-hidden">
+
+  <!-- ══════════════ SIDEBAR ══════════════ -->
+  <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 -translate-x-full lg:translate-x-0 transform bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-800 flex flex-col transition-transform duration-300 ease-in-out">
+    <div class="h-16 flex items-center gap-3 px-5 border-b border-zinc-200 dark:border-zinc-800">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center shadow-soft shrink-0">
+        <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+      </div>
+      <div>
+        <p class="font-bold text-[15px] leading-tight tracking-tight">Nova</p>
+        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 leading-tight">Espace de travail</p>
+      </div>
+      <button onclick="toggleSidebar()" class="ml-auto lg:hidden p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+      <p class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Espace</p>
+      <button onclick="setView('notes')" id="nav-notes" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200">
+        <i data-lucide="sticky-note" class="w-[18px] h-[18px]"></i> Notes
+        <span id="count-notes" class="ml-auto text-xs px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">0</span>
+      </button>
+      <button onclick="setView('tasks')" id="nav-tasks" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200">
+        <i data-lucide="list-todo" class="w-[18px] h-[18px]"></i> Tâches
+        <span id="count-tasks" class="ml-auto text-xs px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">0</span>
+      </button>
+
+      <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Tags</p>
+      <div id="tag-list" class="space-y-0.5"></div>
+
+      <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">Aperçu</p>
+      <div class="mx-1 mb-2 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 p-4 text-white shadow-soft">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium opacity-90">Tâches terminées</p>
+          <i data-lucide="target" class="w-4 h-4 opacity-90"></i>
+        </div>
+        <p class="mt-1 text-2xl font-bold tracking-tight"><span id="stat-done">0</span><span class="text-sm font-medium opacity-75"> / <span id="stat-total">0</span></span></p>
+        <div class="mt-3 h-1.5 rounded-full bg-white/25 overflow-hidden">
+          <div id="stat-bar" class="h-full rounded-full bg-white transition-all duration-500" style="width:0%"></div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="p-3 border-t border-zinc-200 dark:border-zinc-800">
+      <div class="flex items-center gap-2 px-2 py-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+        <span id="save-indicator" class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Sauvegarde automatique activée
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <div id="overlay" onclick="toggleSidebar()" class="fixed inset-0 z-30 bg-zinc-950/50 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <!-- ══════════════ MAIN ══════════════ -->
+  <main class="flex-1 flex flex-col min-w-0">
+
+    <!-- Header -->
+    <header class="h-16 shrink-0 flex items-center gap-3 px-4 sm:px-6 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md z-20">
+      <button onclick="toggleSidebar()" class="lg:hidden p-2 -ml-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+      <div class="relative flex-1 max-w-xl">
+        <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none"></i>
+        <input id="search" type="text" placeholder="Rechercher dans vos notes et tâches…  (Ctrl + K)"
+          class="w-full h-10 pl-10 pr-4 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border border-transparent focus:border-primary-400 dark:focus:border-primary-500 focus:bg-white dark:focus:bg-zinc-800 outline-none text-sm placeholder:text-zinc-400 transition-all duration-200" />
+      </div>
+      <button onclick="toggleTheme()" class="p-2.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 dark:text-zinc-400 transition-colors" title="Changer de thème">
+        <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+        <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+      </button>
+      <div class="hidden sm:flex items-center gap-2 pl-3 border-l border-zinc-200 dark:border-zinc-800">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-primary-400 to-primary-600 flex items-center justify-center text-white text-xs font-bold shadow-soft">V</div>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div class="flex-1 overflow-y-auto">
+
+      <!-- ════ VUE NOTES ════ -->
+      <section id="view-notes" class="view p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 class="text-2xl font-bold tracking-tight">Notes</h1>
+            <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">Créez, épinglez et organisez vos idées.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <div id="note-filters" class="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+              <button data-note-filter="all" class="filter-chip px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">Toutes</button>
+              <button data-note-filter="pinned" class="filter-chip px-3 py-1.5 text-xs font-semibold rounded-lg transition-all">Épinglées</button>
+            </div>
+            <button onclick="openNoteEditor()" class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-primary-600 hover:bg-primary-500 active:scale-[.97] text-white text-sm font-semibold shadow-soft transition-all duration-200">
+              <i data-lucide="plus" class="w-4 h-4"></i><span class="hidden sm:inline">Nouvelle note</span>
+            </button>
+          </div>
+        </div>
+        <div id="notes-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        <div id="notes-empty" class="hidden"></div>
+      </section>
+
+      <!-- ════ VUE TÂCHES ════ -->
+      <section id="view-tasks" class="view hidden p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
+        <div class="mb-6">
+          <h1 class="text-2xl font-bold tracking-tight">Tâches</h1>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">Ajoutez une tâche, définissez une priorité et une échéance.</p>
+        </div>
+
+        <form id="task-form" class="mb-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-soft overflow-hidden">
+          <div class="flex items-center gap-2 px-3 py-2.5">
+            <i data-lucide="pen-line" class="w-4 h-4 text-primary-500 shrink-0"></i>
+            <input id="task-input" type="text" placeholder="Que faut-il faire ?" maxlength="200"
+              class="flex-1 bg-transparent outline-none text-sm placeholder:text-zinc-400 py-1.5" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60">
+            <select id="task-priority" class="h-8 text-xs font-medium rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2 outline-none focus:ring-2 ring-primary-400 cursor-pointer">
+              <option value="low">🟢 Basse</option>
+              <option value="medium" selected>🟠 Moyenne</option>
+              <option value="high">🔴 Haute</option>
+            </select>
+            <input id="task-due" type="date" class="h-8 text-xs font-medium rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 px-2 outline-none focus:ring-2 ring-primary-400 text-zinc-600 dark:text-zinc-300 cursor-pointer" />
+            <button type="submit" class="ml-auto inline-flex items-center gap-1.5 h-8 px-3.5 rounded-lg bg-primary-600 hover:bg-primary-500 active:scale-[.97] text-white text-xs font-semibold transition-all">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Ajouter
+            </button>
+          </div>
+        </form>
+
+        <div id="task-filters" class="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 w-fit mb-4">
+          <button data-task-filter="all" class="filter-chip px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all">Toutes</button>
+          <button data-task-filter="active" class="filter-chip px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all">En cours</button>
+          <button data-task-filter="done" class="filter-chip px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all">Terminées</button>
+        </div>
+
+        <ul id="task-list" class="space-y-2"></ul>
+        <div id="tasks-empty" class="hidden"></div>
+
+        <button id="clear-done" onclick="clearDoneTasks()" class="hidden mt-5 mx-auto flex items-center gap-2 text-xs font-medium text-zinc-400 hover:text-rose-500 transition-colors">
+          <i data-lucide="eraser" class="w-3.5 h-3.5"></i> Supprimer les tâches terminées
+        </button>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ══════════════ MODALE ÉDITEUR DE NOTE ══════════════ -->
+<div id="note-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
+  <div class="absolute inset-0 bg-zinc-950/60 backdrop-blur-sm" style="animation: fade-in .2s ease both" onclick="closeNoteEditor()"></div>
+  <div class="relative w-full sm:max-w-2xl max-h-[92vh] sm:max-h-[85vh] flex flex-col bg-white dark:bg-zinc-900 rounded-t-3xl sm:rounded-3xl border border-zinc-200 dark:border-zinc-800 shadow-lift animate-scale-in">
+    <div class="flex items-center gap-3 px-5 sm:px-7 pt-5 pb-4 border-b border-zinc-100 dark:border-zinc-800">
+      <div class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-500/15 flex items-center justify-center">
+        <i data-lucide="sticky-note" class="w-4 h-4 text-primary-600 dark:text-primary-400"></i>
+      </div>
+      <p class="font-semibold text-sm" id="note-modal-title">Nouvelle note</p>
+      <span id="note-save-hint" class="ml-auto text-[11px] text-zinc-400 flex items-center gap-1.5 opacity-0 transition-opacity duration-300">
+        <i data-lucide="check" class="w-3 h-3 text-emerald-500"></i> Enregistré
+      </span>
+      <button onclick="closeNoteEditor()" class="p-2 -mr-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400 transition-colors">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-4">
+      <input id="note-title" type="text" placeholder="Titre de la note" maxlength="120"
+        class="w-full bg-transparent text-xl font-bold tracking-tight outline-none placeholder:text-zinc-300 dark:placeholder:text-zinc-600" />
+      <textarea id="note-content" placeholder="Commencez à écrire… Tout est sauvegardé automatiquement." rows="9"
+        class="w-full bg-transparent text-sm leading-relaxed outline-none resize-none placeholder:text-zinc-400 min-h-[180px]"></textarea>
+    </div>
+
+    <div class="px-5 sm:px-7 py-4 border-t border-zinc-100 dark:border-zinc-800 space-y-3.5 bg-zinc-50/60 dark:bg-zinc-900/60 rounded-b-3xl">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+          <i data-lucide="tag" class="w-4 h-4 text-zinc-400 shrink-0"></i>
+          <input id="note-tags" type="text" placeholder="Tags séparés par des virgules (ex : idées, perso)"
+            class="flex-1 h-9 px-3 text-xs rounded-lg bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 outline-none focus:ring-2 ring-primary-400" />
+        </div>
+        <div id="color-swatches" class="flex items-center gap-1.5"></div>
+      </div>
+      <div class="flex items-center justify-between">
+        <button onclick="deleteCurrentNote()" id="note-delete-btn" class="hidden items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-rose-500 transition-colors">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Supprimer
+        </button>
+        <span class="text-[11px] text-zinc-400 flex items-center gap-1.5">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i> Stocké localement dans votre navigateur
+        </span>
+        <button onclick="closeNoteEditor()" class="h-9 px-4 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-semibold hover:opacity-90 active:scale-[.97] transition-all">Terminé</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ TOASTS ══════════════ -->
+<div id="toasts" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 items-end pointer-events-none"></div>
+
+<script>
+/* ═══════════════════════ ÉTAT & PERSISTANCE ═══════════════════════ */
+const STORAGE_KEY = 'nova.workspace.v1';
+const THEME_KEY = 'nova.theme';
+
+const NOTE_COLORS = [
+  { id: 'default', label: 'Défaut', dot: 'bg-zinc-300 dark:bg-zinc-600', accent: 'border-l-zinc-300 dark:border-l-zinc-600', chip: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400' },
+  { id: 'indigo',  label: 'Indigo', dot: 'bg-primary-400',  accent: 'border-l-primary-400',  chip: 'bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300' },
+  { id: 'emerald', label: 'Émeraude', dot: 'bg-emerald-400', accent: 'border-l-emerald-400', chip: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' },
+  { id: 'amber',   label: 'Ambre', dot: 'bg-amber-400',   accent: 'border-l-amber-400',   chip: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' },
+  { id: 'rose',    label: 'Rose', dot: 'bg-rose-400',    accent: 'border-l-rose-400',    chip: 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' },
+  { id: 'sky',     label: 'Ciel', dot: 'bg-sky-400',     accent: 'border-l-sky-400',     chip: 'bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300' }
+];
+const colorById = id => NOTE_COLORS.find(c => c.id === id) || NOTE_COLORS[0];
+
+const PRIORITIES = {
+  high:   { label: 'Haute',   cls: 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 border-rose-200 dark:border-rose-500/20' },
+  medium: { label: 'Moyenne', cls: 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200 dark:border-amber-500/20' },
+  low:    { label: 'Basse',   cls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20' }
+};
+
+let state = {
+  notes: [],
+  tasks: [],
+  view: 'notes',
+  noteFilter: 'all',
+  taskFilter: 'all',
+  query: ''
+};
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      state.notes = Array.isArray(saved.notes) ? saved.notes : [];
+      state.tasks = Array.isArray(saved.tasks) ? saved.tasks : [];
+      state.view = saved.view === 'tasks' ? 'tasks' : 'notes';
+    }
+  } catch (e) { console.warn('Données locales illisibles, démarrage à neuf.', e); }
+}
+
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ notes: state.notes, tasks: state.tasks, view: state.view }));
+    const el = document.getElementById('save-indicator');
+    el.classList.add('opacity-40');
+    setTimeout(() => el.classList.remove('opacity-40'), 400);
+  }, 250);
+}
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ═══════════════════════ THÈME ═══════════════════════ */
+function applyTheme(theme) {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+  localStorage.setItem(THEME_KEY, theme);
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+  refreshIcons();
+}
+applyTheme(localStorage.getItem(THEME_KEY) || 'dark');
+
+/* ═══════════════════════ NAVIGATION ═══════════════════════ */
+function setView(view) {
+  state.view = view;
+  save();
+  document.getElementById('view-notes').classList.toggle('hidden', view !== 'notes');
+  document.getElementById('view-tasks').classList.toggle('hidden', view !== 'tasks');
+  ['notes', 'tasks'].forEach(v => {
+    const btn = document.getElementById('nav-' + v);
+    const active = v === view;
+    btn.classList.toggle('bg-primary-50', active);
+    btn.classList.toggle('dark:bg-primary-500/10', active);
+    btn.classList.toggle('text-primary-700', active);
+    btn.classList.toggle('dark:text-primary-300', active);
+    btn.classList.toggle('text-zinc-500', !active);
+    btn.classList.toggle('dark:text-zinc-400', !active);
+    btn.classList.toggle('hover:bg-zinc-100', !active);
+    btn.classList.toggle('dark:hover:bg-zinc-800', !active);
+  });
+  closeSidebarMobile();
+  render();
+}
+
+/* ═══════════════════════ SIDEBAR MOBILE ═══════════════════════ */
+const sidebar = document.getElementById('sidebar');
+const overlay = document.getElementById('overlay');
+function toggleSidebar() {
+  const open = sidebar.classList.contains('-translate-x-full');
+  sidebar.classList.toggle('-translate-x-full', !open);
+  overlay.classList.toggle('hidden', !open);
+}
+function closeSidebarMobile() {
+  if (window.innerWidth < 1024) {
+    sidebar.classList.add('-translate-x-full');
+    overlay.classList.add('hidden');
+  }
+}
+
+/* ═══════════════════════ NOTES ═══════════════════════ */
+let editingNoteId = null;
+
+function openNoteEditor(id = null) {
+  editingNoteId = id;
+  const note = id ? state.notes.find(n => n.id === id) : null;
+  if (!note) {
+    const n = { id: uid(), title: '', content: '', tags: [], color: 'default', pinned: false, createdAt: Date.now(), updatedAt: Date.now() };
+    state.notes.unshift(n);
+    save();
+    editingNoteId = n.id;
+  }
+  const cur = state.notes.find(n => n.id === editingNoteId);
+  document.getElementById('note-modal-title').textContent = cur.title ? 'Modifier la note' : 'Nouvelle note';
+  document.getElementById('note-title').value = cur.title;
+  document.getElementById('note-content').value = cur.content;
+  document.getElementById('note-tags').value = cur.tags.join(', ');
+  document.getElementById('note-delete-btn').classList.toggle('hidden', false);
+  document.getElementById('note-delete-btn').classList.toggle('inline-flex', true);
+  renderSwatches(cur.color);
+  const modal = document.getElementById('note-modal');
+  modal.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => document.getElementById('note-title').focus(), 80);
+  render();
+}
+
+function closeNoteEditor() {
+  const cur = state.notes.find(n => n.id === editingNoteId);
+  if (cur && !cur.title.trim() && !cur.content.trim()) {
+    state.notes = state.notes.filter(n => n.id !== editingNoteId);
+    toast('Note vide supprimée', 'info');
+  }
+  editingNoteId = null;
+  document.getElementById('note-modal').classList.add('hidden');
+  document.body.style.overflow = '';
+  save();
+  render();
+}
+
+function updateCurrentNote(patch, silent = false) {
+  const cur = state.notes.find(n => n.id === editingNoteId);
+  if (!cur) return;
+  Object.assign(cur, patch, { updatedAt: Date.now() });
+  save();
+  if (!silent) {
+    const hint = document.getElementById('note-save-hint');
+    hint.classList.remove('opacity-0');
+    clearTimeout(hint._t);
+    hint._t = setTimeout(() => hint.classList.add('opacity-0'), 1200);
+  }
+}
+
+function deleteCurrentNote() {
+  state.notes = state.notes.filter(n => n.id !== editingNoteId);
+  editingNoteId = null;
+  document.getElementById('note-modal').classList.add('hidden');
+  document.body.style.overflow = '';
+  save();
+  render();
+  toast('Note supprimée', 'danger');
+}
+
+function togglePin(id) {
+  const n = state.notes.find(n => n.id === id);
+  if (n) { n.pinned = !n.pinned; n.updatedAt = Date.now(); save(); render(); }
+}
+
+function deleteNote(id) {
+  state.notes = state.notes.filter(n => n.id !== id);
+  save(); render();
+  toast('Note supprimée', 'danger');
+}
+
+function renderSwatches(selected) {
+  document.getElementById('color-swatches').innerHTML = NOTE_COLORS.map(c => `
+    <button onclick="updateCurrentNote({color:'${c.id}'}); renderSwatches('${c.id}'); render();"
+      title="${c.label}" aria-label="${c.label}"
+      class="w-6 h-6 rounded-full ${c.dot} ring-offset-2 ring-offset-white dark:ring-offset-zinc-900 transition-all duration-150 hover:scale-110 ${selected === c.id ? 'ring-2 ring-primary-500 scale-110' : ''}"></button>
+  `).join('');
+}
+
+function noteMatches(n) {
+  const q = state.query.toLowerCase();
+  if (state.noteFilter === 'pinned' && !n.pinned) return false;
+  if (!q) return true;
+  return (n.title + ' ' + n.content + ' ' + n.tags.join(' ')).toLowerCase().includes(q);
+}
+
+function relativeDate(ts) {
+  const diff = Date.now() - ts;
+  const m = Math.floor(diff / 60000), h = Math.floor(diff / 3600000), d = Math.floor(diff / 86400000);
+  if (m < 1) return "à l'instant";
+  if (m < 60) return `il y a ${m} min`;
+  if (h < 24) return `il y a ${h} h`;
+  if (d < 7) return `il y a ${d} j`;
+  return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+function excerpt(text, len = 140) {
+  const t = text.trim().replace(/\s+/g, ' ');
+  return t.length > len ? t.slice(0, len) + '…' : t;
+}
+
+function renderNotes() {
+  const grid = document.getElementById('notes-grid');
+  const empty = document.getElementById('notes-empty');
+  const list = state.notes.filter(noteMatches).sort((a, b) => (b.pinned - a.pinned) || (b.updatedAt - a.updatedAt));
+
+  if (!list.length) {
+    grid.innerHTML = '';
+    empty.className = 'animate-slide-up flex flex-col items-center justify-center py-20 text-center';
+    empty.innerHTML = `
+      <div class="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center mb-4">
+        <i data-lucide="${state.query ? 'search-x' : 'sticky-note'}" class="w-7 h-7 text-zinc-400"></i>
+      </div>
+      <p class="font-semibold text-zinc-500 dark:text-zinc-400">${state.query ? 'Aucun résultat' : 'Aucune note pour le moment'}</p>
+      <p class="text-sm text-zinc-400 dark:text-zinc-500 mt-1 max-w-xs">${state.query ? 'Essayez d\u2019autres mots-clés ou créez une nouvelle note.' : 'Cliquez sur « Nouvelle note » pour capturer votre première idée.'}</p>`;
+  } else {
+    empty.className = 'hidden'; empty.innerHTML = '';
+    grid.innerHTML = list.map(n => {
+      const c = colorById(n.color);
+      return `
+      <article class="group relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 border-l-4 ${c.accent} rounded-2xl p-5 shadow-soft hover:shadow-lift hover:-translate-y-0.5 transition-all duration-200 animate-slide-up cursor-pointer" onclick="openNoteEditor('${n.id}')">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <h3 class="font-semibold text-[15px] leading-snug tracking-tight line-clamp-2 flex-1 ${n.title ? '' : 'text-zinc-300 dark:text-zinc-600'}">${escapeHtml(n.title) || 'Sans titre'}</h3>
+          <button onclick="event.stopPropagation(); togglePin('${n.id}')" title="${n.pinned ? 'Désépingler' : 'Épingler'}"
+            class="p-1.5 rounded-lg transition-all duration-200 ${n.pinned ? 'text-primary-500' : 'text-zinc-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-primary-500'}">
+            <i data-lucide="pin" class="w-4 h-4 ${n.pinned ? 'fill-current' : ''}"></i>
+          </button>
+        </div>
+        <p class="text-[13px] text-zinc-500 dark:text-zinc-400 leading-relaxed line-clamp-4 min-h-[3rem]">${escapeHtml(excerpt(n.content)) || '<span class="italic text-zinc-300 dark:text-zinc-600">Note vide…</span>'}</p>
+        <div class="mt-3.5 flex flex-wrap items-center gap-1.5">
+          ${n.tags.slice(0, 3).map(t => `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md ${c.chip}">#${escapeHtml(t)}</span>`).join('')}
+          <span class="ml-auto text-[11px] text-zinc-400 dark:text-zinc-500">${relativeDate(n.updatedAt)}</span>
+        </div>
+        <button onclick="event.stopPropagation(); deleteNote('${n.id}')" title="Supprimer"
+          class="absolute top-2 right-12 p-1.5 rounded-lg text-zinc-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-rose-500 transition-all duration-200">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </article>`;
+    }).join('');
+  }
+}
+
+/* ═══════════════════════ TÂCHES ═══════════════════════ */
+function addTask(e) {
+  e.preventDefault();
+  const input = document.getElementById('task-input');
+  const title = input.value.trim();
+  if (!title) { input.focus(); return; }
+  state.tasks.unshift({
+    id: uid(), title, done: false,
+    priority: document.getElementById('task-priority').value,
+    due: document.getElementById('task-due').value || null,
+    createdAt: Date.now()
+  });
+  input.value = ''; document.getElementById('task-due').value = '';
+  save(); render();
+  toast('Tâche ajoutée', 'success');
+}
+
+function toggleTask(id) {
+  const t = state.tasks.find(t => t.id === id);
+  if (t) { t.done = !t.done; save(); render(); }
+}
+
+function deleteTask(id) {
+  state.tasks = state.tasks.filter(t => t.id !== id);
+  save(); render();
+  toast('Tâche supprimée', 'danger');
+}
+
+function cyclePriority(id) {
+  const t = state.tasks.find(t => t.id === id);
+  if (!t) return;
+  const order = ['low', 'medium', 'high'];
+  t.priority = order[(order.indexOf(t.priority) + 1) % order.length];
+  save(); render();
+}
+
+function clearDoneTasks() {
+  const n = state.tasks.filter(t => t.done).length;
+  if (!n) return;
+  state.tasks = state.tasks.filter(t => !t.done);
+  save(); render();
+  toast(`${n} tâche${n > 1 ? 's' : ''} supprimée${n > 1 ? 's' : ''}`, 'danger');
+}
+
+function taskMatches(t) {
+  if (state.taskFilter === 'active' && t.done) return false;
+  if (state.taskFilter === 'done' && !t.done) return false;
+  if (!state.query) return true;
+  return t.title.toLowerCase().includes(state.query.toLowerCase());
+}
+
+function dueInfo(due) {
+  if (!due) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const d = new Date(due + 'T00:00:00');
+  const days = Math.round((d - today) / 86400000);
+  let label = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  if (days === 0) label = "Aujourd'hui";
+  else if (days === 1) label = 'Demain';
+  else if (days === -1) label = 'Hier';
+  return { label, overdue: days < 0, soon: days >= 0 && days <= 2 };
+}
+
+function renderTasks() {
+  const ul = document.getElementById('task-list');
+  const empty = document.getElementById('tasks-empty');
+  const list = state.tasks.filter(taskMatches).sort((a, b) => (a.done - b.done) || (b.createdAt - a.createdAt));
+
+  const doneCount = state.tasks.filter(t => t.done).length;
+  document.getElementById('clear-done').classList.toggle('hidden', doneCount === 0);
+  document.getElementById('clear-done').classList.toggle('flex', doneCount > 0);
+
+  if (!list.length) {
+    ul.innerHTML = '';
+    empty.className = 'animate-slide-up flex flex-col items-center justify-center py-20 text-center';
+    empty.innerHTML = `
+      <div class="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-900 flex items-center justify-center mb-4">
+        <i data-lucide="${state.taskFilter === 'done' ? 'party-popper' : 'check-circle-2'}" class="w-7 h-7 text-zinc-400"></i>
+      </div>
+      <p class="font-semibold text-zinc-500 dark:text-zinc-400">${state.query ? 'Aucun résultat' : state.taskFilter === 'done' ? 'Aucune tâche terminée' : state.taskFilter === 'active' ? 'Tout est fait !' : 'Aucune tâche'}</p>
+      <p class="text-sm text-zinc-400 dark:text-zinc-500 mt-1 max-w-xs">${state.query ? 'Essayez d\u2019autres mots-clés.' : 'Ajoutez votre première tâche avec le formulaire ci-dessus.'}</p>`;
+  } else {
+    empty.className = 'hidden'; empty.innerHTML = '';
+    ul.innerHTML = list.map(t => {
+      const p = PRIORITIES[t.priority] || PRIORITIES.medium;
+      const d = dueInfo(t.due);
+      return `
+      <li class="group flex items-center gap-3 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl px-4 py-3.5 shadow-soft hover:shadow-lift hover:border-zinc-300 dark:hover:border-zinc-700 transition-all duration-200 animate-slide-up">
+        <button onclick="toggleTask('${t.id}')" aria-label="Terminer"
+          class="shrink-0 w-[22px] h-[22px] rounded-full border-2 flex items-center justify-center transition-all duration-200 ${t.done ? 'bg-primary-500 border-primary-500' : 'border-zinc-300 dark:border-zinc-600 hover:border-primary-400'}">
+          ${t.done ? '<i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>' : ''}
+        </button>
+        <span class="flex-1 text-sm font-medium leading-snug ${t.done ? 'line-through line-through-soft text-zinc-400 dark:text-zinc-500' : ''} break-words">${escapeHtml(t.title)}</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${d ? `<span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border ${d.overdue && !t.done ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 border-rose-200 dark:border-rose-500/20' : d.soon && !t.done ? 'bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200 dark:border-amber-500/20' : 'bg-zinc-50 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700'}">
+            <i data-lucide="calendar" class="w-3 h-3"></i>${d.label}</span>` : ''}
+          <button onclick="cyclePriority('${t.id}')" title="Priorité : ${p.label} — cliquer pour changer"
+            class="text-[11px] font-semibold px-2 py-0.5 rounded-md border active:scale-95 transition-transform ${p.cls}">${p.label}</button>
+          <button onclick="deleteTask('${t.id}')" title="Supprimer"
+            class="p-1.5 rounded-lg text-zinc-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 hover:text-rose-500 transition-all duration-200">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </li>`;
+    }).join('');
+  }
+}
+
+/* ═══════════════════════ SIDEBAR : TAGS & STATS ═══════════════════════ */
+function renderSidebar() {
+  document.getElementById('count-notes').textContent = state.notes.length;
+  document.getElementById('count-tasks').textContent = state.tasks.filter(t => !t.done).length;
+
+  const tagMap = {};
+  state.notes.forEach(n => n.tags.forEach(t => { const k = t.trim().toLowerCase(); if (k) tagMap[k] = (tagMap[k] || 0) + 1; }));
+  const tags = Object.entries(tagMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  document.getElementById('tag-list').innerHTML = tags.length
+    ? tags.map(([tag, count]) => `
+        <button onclick="searchTag('${escapeAttr(tag)}')" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors">
+          <i data-lucide="hash" class="w-4 h-4 text-zinc-400"></i>
+          <span class="truncate">${escapeHtml(tag)}</span>
+          <span class="ml-auto text-[11px] text-zinc-400">${count}</span>
+        </button>`).join('')
+    : `<p class="px-3 py-1.5 text-xs text-zinc-400 dark:text-zinc-500 italic">Aucun tag pour l'instant</p>`;
+
+  const total = state.tasks.length, done = state.tasks.filter(t => t.done).length;
+  document.getElementById('stat-done').textContent = done;
+  document.getElementById('stat-total').textContent = total;
+  document.getElementById('stat-bar').style.width = total ? Math.round(done / total * 100) + '%' : '0%';
+}
+
+function searchTag(tag) {
+  state.query = tag;
+  document.getElementById('search').value = tag;
+  setView('notes');
+}
+
+/* ═══════════════════════ FILTRES ═══════════════════════ */
+function paintChips() {
+  document.querySelectorAll('#note-filters .filter-chip').forEach(b => {
+    const on = b.dataset.noteFilter === state.noteFilter;
+    b.classList.toggle('bg-white', on); b.classList.toggle('dark:bg-zinc-700', on);
+    b.classList.toggle('shadow-sm', on);
+    b.classList.toggle('text-zinc-800', on); b.classList.toggle('dark:text-white', on);
+    b.classList.toggle('text-zinc-400', !on); b.classList.toggle('dark:text-zinc-500', !on);
+  });
+  document.querySelectorAll('#task-filters .filter-chip').forEach(b => {
+    const on = b.dataset.taskFilter === state.taskFilter;
+    b.classList.toggle('bg-white', on); b.classList.toggle('dark:bg-zinc-700', on);
+    b.classList.toggle('shadow-sm', on);
+    b.classList.toggle('text-zinc-800', on); b.classList.toggle('dark:text-white', on);
+    b.classList.toggle('text-zinc-400', !on); b.classList.toggle('dark:text-zinc-500', !on);
+  });
+}
+
+document.getElementById('note-filters').addEventListener('click', e => {
+  const btn = e.target.closest('[data-note-filter]');
+  if (!btn) return;
+  state.noteFilter = btn.dataset.noteFilter;
+  paintChips(); renderNotes();
+});
+document.getElementById('task-filters').addEventListener('click', e => {
+  const btn = e.target.closest('[data-task-filter]');
+  if (!btn) return;
+  state.taskFilter = btn.dataset.taskFilter;
+  paintChips(); renderTasks();
+});
+
+/* ═══════════════════════ ÉVÉNEMENTS GLOBAUX ═══════════════════════ */
+document.getElementById('search').addEventListener('input', e => {
+  state.query = e.target.value.trim();
+  render();
+});
+
+document.getElementById('task-form').addEventListener('submit', addTask);
+
+document.getElementById('note-title').addEventListener('input', e => {
+  updateCurrentNote({ title: e.target.value });
+  document.getElementById('note-modal-title').textContent = e.target.value ? 'Modifier la note' : 'Nouvelle note';
+  renderNotes();
+});
+document.getElementById('note-content').addEventListener('input', e => {
+  updateCurrentNote({ content: e.target.value });
+  renderNotes();
+});
+document.getElementById('note-tags').addEventListener('change', e => {
+  const tags = e.target.value.split(',').map(t => t.trim()).filter(Boolean).slice(0, 8);
+  updateCurrentNote({ tags });
+  render();
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    setView('notes');
+    document.getElementById('search').focus();
+  }
+  if (e.key === 'Escape' && !document.getElementById('note-modal').classList.contains('hidden')) {
+    closeNoteEditor();
+  }
+});
+document.getElementById('note-modal').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) closeNoteEditor();
+});
+
+/* ═══════════════════════ TOASTS ═══════════════════════ */
+function toast(message, type = 'info') {
+  const styles = {
+    success: { icon: 'check-circle-2', cls: 'text-emerald-500' },
+    danger:  { icon: 'trash-2',       cls: 'text-rose-500' },
+    info:    { icon: 'info',          cls: 'text-primary-500' }
+  }[type];
+  const el = document.createElement('div');
+  el.className = 'pointer-events-auto flex items-center gap-2.5 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-4 py-3 shadow-lift animate-toast-in';
+  el.innerHTML = `<i data-lucide="${styles.icon}" class="w-4 h-4 ${styles.cls}"></i><span class="text-sm font-medium">${escapeHtml(message)}</span>`;
+  document.getElementById('toasts').appendChild(el);
+  refreshIcons();
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s, transform .3s';
+    el.style.opacity = '0'; el.style.transform = 'translateY(8px)';
+    setTimeout(() => el.remove(), 300);
+  }, 2600);
+}
+
+/* ═══════════════════════ OUTILS & RENDU GLOBAL ═══════════════════════ */
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function escapeAttr(s) { return escapeHtml(s).replace(/'/g, '&#39;'); }
+function refreshIcons() { if (window.lucide) lucide.createIcons(); }
+
+function render() {
+  renderNotes();
+  renderTasks();
+  renderSidebar();
+  paintChips();
+  refreshIcons();
+}
+
+/* ═══════════════════════ DÉMARRAGE ═══════════════════════ */
+load();
+setView(state.view);
+if (!localStorage.getItem(STORAGE_KEY)) {
+  state.notes.unshift({
+    id: uid(), pinned: true, color: 'indigo', tags: ['bienvenue'],
+    title: 'Bienvenue sur Nova 👋',
+    content: 'Voici votre premier exemple de note.\n\n• Cliquez sur une note pour l\u2019éditer — tout est sauvegardé automatiquement.\n• Épinglez vos notes importantes avec l\u2019icône 📌.\n• Organisez-les avec des tags et des couleurs.\n• Basculez entre les vues Notes et Tâches depuis la barre latérale.\n\nSupprimez cette note quand vous voulez !',
+    createdAt: Date.now(), updatedAt: Date.now()
+  });
+  state.tasks.unshift(
+    { id: uid(), title: 'Découvrir l\u2019interface', done: false, priority: 'medium', due: null, createdAt: Date.now() - 2000 },
+    { id: uid(), title: 'Créer ma première note', done: false, priority: 'high', due: null, createdAt: Date.now() - 1000 }
+  );
+  save();
+  render();
+}
+</script>
+</body>
+</html>
